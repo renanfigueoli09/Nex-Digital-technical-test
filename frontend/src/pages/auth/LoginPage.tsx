@@ -1,0 +1,88 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useNavigate } from 'react-router-dom';
+import { z } from 'zod';
+import { useAuth } from '../../contexts/AuthContext';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+
+const schema = z.object({
+  email: z.string().email('E-mail inválido'),
+  password: z.string().min(1, 'Senha obrigatória'),
+});
+
+type FormData = z.infer<typeof schema>;
+
+const LoginPage: React.FC = () => {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [serverError, setServerError] = useState('');
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({ resolver: zodResolver(schema) });
+
+  const onSubmit = async (data: FormData) => {
+    try {
+      setServerError('');
+      await login(data);
+      navigate('/');
+    } catch (err: any) {
+      setServerError(
+        err?.response?.data?.message ?? 'Credenciais inválidas',
+      );
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-md ring-1 ring-gray-200">
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-bold text-gray-900">NexDigital</h1>
+          <p className="mt-1 text-sm text-gray-500">Faça login para continuar</p>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <Input
+            id="email"
+            label="E-mail"
+            type="email"
+            placeholder="seu@email.com"
+            error={errors.email?.message}
+            {...register('email')}
+          />
+          <Input
+            id="password"
+            label="Senha"
+            type="password"
+            placeholder="••••••••"
+            error={errors.password?.message}
+            {...register('password')}
+          />
+
+          {serverError && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {serverError}
+            </p>
+          )}
+
+          <Button type="submit" className="w-full" loading={isSubmitting}>
+            Entrar
+          </Button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-gray-500">
+          Não tem conta?{' '}
+          <Link to="/register" className="font-medium text-blue-600 hover:underline">
+            Cadastre-se
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default LoginPage;

@@ -1,0 +1,89 @@
+version: '3.9'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: nexdigital_db_dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: nexdigital
+      MYSQL_USER: nexuser
+      MYSQL_PASSWORD: root
+    ports:
+      - '3307:3306'
+    volumes:
+      - mysql_data_dev:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-uroot', '-proot']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - nexdigital_network_dev
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nexdigital_api_dev
+    restart: unless-stopped
+    entrypoint: .docker/entrypoint.backend.sh
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USERNAME: nexuser
+      DB_PASSWORD: root
+      DB_DATABASE: nexdigital
+    ports:
+      - '3001:3001'
+    expose:
+      - 3001
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - nexdigital_network_dev
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: nexdigital-frontend
+    entrypoint: .docker/entrypoint.frontend.sh
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://backend:3001/api
+      WATCHPACK_POLLING: 'true'
+      CHOKIDAR_USEPOLLING: 'true'
+    ports:
+      - '3000:3000'
+    expose:
+      - 3000
+    volumes:
+      - .:/home/node/app
+    networks:
+      - nexdigital_network_dev
+
+volumes:
+  mysql_data_dev:
+    driver: local
+
+  backend_node_modules:
+    driver: local
+
+  frontend_node_modules:
+    driver: local
+
+networks:
+  nexdigital_network_dev:
+    driver: bridge
